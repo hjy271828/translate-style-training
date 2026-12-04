@@ -1,0 +1,29 @@
+# SFT 阶段 2：风格改写 + 风格对话（数据中已混入约 10% 无风格对话）
+run_name: sft-style
+backend: native
+init_from: ckpt/sft-chat/model.pt
+tokenizer: data/tokenizer.json
+train_file: data/sft/style_train.jsonl
+val_file: data/sft/style_val.jsonl
+out_dir: ckpt/sft-style
+seed: 42
+dtype: bf16
+max_len: 1024
+
+epochs: 3
+micro_batch_size: 32
+grad_accum: 4
+lr: 2.0e-5
+min_lr: 2.0e-6
+warmup_steps: 50
+weight_decay: 0.0
+grad_clip: 1.0
+
+log_interval: 10
+eval_interval: 200
+sample_prompts:
+  - {style: classical, user: "大家都觉得这个方案很好。"}
+  - {style: classical, user: "今天加班到很晚，好累啊。"}
+  - {style: english, user: "你今天怎么迟到了？"}
+  - {style: japanese, user: "明天要考试了，我还没复习。"}
+wandb_project: null

@@ -1,0 +1,27 @@
+# SFT 阶段 1：通用对话
+run_name: sft-chat
+backend: native
+init_from: ckpt/pretrain-base/model.pt
+tokenizer: data/tokenizer.json
+train_file: data/sft/chat_train.jsonl
+val_file: data/sft/chat_val.jsonl
+out_dir: ckpt/sft-chat
+seed: 42
+dtype: bf16
+max_len: 1024
+
+epochs: 2
+micro_batch_size: 32
+grad_accum: 4
+lr: 5.0e-5
+min_lr: 5.0e-6
+warmup_steps: 100
+weight_decay: 0.0
+grad_clip: 1.0
+
+log_interval: 10
+eval_interval: 500
+sample_prompts:
+  - {user: "你好，介绍一下你自己。"}
+  - {user: "怎么才能早睡早起？"}
+wandb_project: null
