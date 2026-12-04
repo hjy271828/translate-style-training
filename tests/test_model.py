@@ -47,3 +47,14 @@ def test_overfit_tiny_batch():
         loss.backward()
         opt.step()
     assert loss.item() < 0.1
+
+
+def test_large_max_new_tokens_keeps_prompt():
+    torch.manual_seed(0)
+    m = CausalLM(CFG).eval()
+    prompt = list(range(1, 21))
+    # 用前缀条件化的确定性输出比较：两种 max_new_tokens 下前几个 token 应一致
+    a = generate(m, prompt, max_new_tokens=5, temperature=0, repetition_penalty=1.0)
+    b = generate(m, prompt, max_new_tokens=1000, temperature=0, repetition_penalty=1.0)
+    assert b[:5] == a
+    assert len(prompt) + len(b) <= CFG.max_seq_len

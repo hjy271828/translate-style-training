@@ -40,8 +40,9 @@ def stream_generate(
     model.eval()
     device = next(model.parameters()).device
     max_len = model.config.max_seq_len
-    max_new_tokens = min(max_new_tokens, max_len - 1)
-    prompt_ids = prompt_ids[-(max_len - max_new_tokens):]
+    # 超长时截断 prompt 左侧，最多为生成预留一半窗口；窗口写满即停止
+    keep = max_len - min(max_new_tokens, max_len // 2)
+    prompt_ids = prompt_ids[-keep:]
 
     x = torch.tensor([prompt_ids], device=device)
     logits, _, kvs = model(x, last_only=True)
@@ -49,11 +50,11 @@ def stream_generate(
     generated: list[int] = []
     for _ in range(max_new_tokens):
         tok = _sample(logits[0, -1], generated, temperature, top_k, top_p, repetition_penalty)
-        if tok in stop_ids:
+        if tok in stop_ids or pos >= max_len:
             return
         generated.append(tok)
         yield tok
-        if pos >= max_len:
+        if pos + 1 >= max_len:
             return
         logits, _, kvs = model(torch.tensor([[tok]], device=device), past_kvs=kvs, start_pos=pos)
         pos += 1
