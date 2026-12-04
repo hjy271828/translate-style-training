@@ -86,13 +86,35 @@ def raw_dir(name):
     return d
 
 
-def fetch(url: str, dest: str) -> str:
-    if not os.path.exists(dest):
-        print(f"下载 {url}")
-        tmp = dest + ".part"
-        urllib.request.urlretrieve(url, tmp)
-        os.replace(tmp, dest)
-    return dest
+def fetch(url: str, dest: str, tries: int = 30) -> str:
+    """下载到 dest，支持断点续传：连接中断后从已下载的位置继续（HTTP Range）。"""
+    import time
+
+    if os.path.exists(dest):
+        return dest
+    tmp = dest + ".part"
+    print(f"下载 {url}")
+    for i in range(tries):
+        have = os.path.getsize(tmp) if os.path.exists(tmp) else 0
+        req = urllib.request.Request(url, headers={"Range": f"bytes={have}-"} if have else {})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                if have and resp.status != 206:  # 服务器不支持续传，从头开始
+                    have = 0
+                total = have + int(resp.headers.get("Content-Length", 0))
+                with open(tmp, "ab" if have else "wb") as f, \
+                        tqdm(total=total, initial=have, unit="B", unit_scale=True, desc=os.path.basename(dest)) as bar:
+                    while chunk := resp.read(1 << 20):
+                        f.write(chunk)
+                        bar.update(len(chunk))
+            if os.path.getsize(tmp) >= total:
+                os.replace(tmp, dest)
+                return dest
+            print(f"[retry {i + 1}] 连接提前结束（{os.path.getsize(tmp):,}/{total:,} 字节）")
+        except Exception as e:  # 超时、连接重置等，续传重试
+            print(f"[retry {i + 1}] {e}")
+        time.sleep(min(60, 5 * (i + 1)))
+    raise RuntimeError(f"下载失败：{url}")
 
 
 def hf_file(repo: str, filename: str) -> str:
