@@ -22,7 +22,7 @@ done
 
 if [ ! -f data/tokenizer.json ]; then
   $PY -m tokenizer.train_tokenizer --inputs data/clean/*/*.jsonl --out data/tokenizer.json \
-    --max_chars_per_file 100000000 --sample_rate 0.3
+    --max_chars_per_file 20000000 --sample_rate 0.3
 fi
 $PY -m tokenizer.inspect_tokenizer --tokenizer data/tokenizer.json --sample "$(ls data/clean/general/*.jsonl | head -1)"
 
