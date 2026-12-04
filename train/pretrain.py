@@ -23,17 +23,17 @@ from .common import (Dist, Logger, autocast_ctx, build_optimizer, cosine_lr, loa
 
 
 class TokenBin:
-    """uint16 token 流，随机取长度为 seq_len+1 的窗口。"""
+    """uint16 token 流，随机取长度为 seq_len 的窗口（模型内部做错位，labels 即输入本身）。"""
 
     def __init__(self, path: str, seq_len: int, seed: int):
         self.data = np.memmap(path, dtype=np.uint16, mode="r")
         self.seq_len = seq_len
         self.rng = np.random.default_rng(seed)
-        assert len(self.data) > seq_len + 1, f"{path} 太小"
+        assert len(self.data) > seq_len, f"{path} 太小"
 
     def batch(self, bs: int, device):
-        ix = self.rng.integers(0, len(self.data) - self.seq_len - 1, size=bs)
-        x = torch.from_numpy(np.stack([self.data[i : i + self.seq_len + 1].astype(np.int64) for i in ix]))
+        ix = self.rng.integers(0, len(self.data) - self.seq_len + 1, size=bs)
+        x = torch.from_numpy(np.stack([self.data[i : i + self.seq_len].astype(np.int64) for i in ix]))
         if str(device).startswith("cuda"):
             x = x.pin_memory().to(device, non_blocking=True)
         else:
@@ -86,6 +86,7 @@ def main():
 
     mcfg = ModelConfig.from_yaml(cfg["model"])
     seq_len = cfg.get("seq_len", mcfg.max_seq_len)
+    assert seq_len <= mcfg.max_seq_len, f"seq_len={seq_len} 超过模型 max_seq_len={mcfg.max_seq_len}"
     model = CausalLM(mcfg).to(device)
     optimizer = build_optimizer(model, cfg["lr"], cfg["weight_decay"], cfg["betas"], device)
 

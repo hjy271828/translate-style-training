@@ -38,7 +38,7 @@ def test_end_to_end(tmp_path):
                                          "num_kv_heads": 2, "intermediate_size": 128, "max_seq_len": 128}))
     run("train.pretrain", "--config", "configs/pretrain_small.yaml", "--set", f"model={model_cfg}",
         f"tokenizer={tok}", f"train_bin={tmp_path}/pt/train.bin", f"val_glob={tmp_path}/pt/val_*.bin",
-        f"out_dir={tmp_path}/ckpt_pt", "seq_len=64", "micro_batch_size=4", "grad_accum=1", "max_steps=20",
+        f"out_dir={tmp_path}/ckpt_pt", "seq_len=128", "micro_batch_size=4", "grad_accum=1", "max_steps=20",
         "compile=false", "dtype=fp32", "eval_interval=10", "eval_batches=1", "save_interval=10",
         "sample_interval=100")
 
