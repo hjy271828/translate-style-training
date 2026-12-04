@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# 用 Claude 造风格数据（需要 ANTHROPIC_API_KEY 或 `ant auth login`）。
+# 用法：
+#   scripts/run_synth.sh submit  classical   # 提交 Batches
+#   scripts/run_synth.sh collect classical   # 拉取结果，可重复执行直到全部完成
+#   scripts/run_synth.sh filter  classical   # 训练风格分类器并过滤，然后组装风格 SFT 数据
+set -euo pipefail
+cd "$(dirname "$0")/.."
+PY="uv run python"
+CMD=$1
+STYLE=$2
+S=data/synth
+CHATQ=data/sft_raw/minimind_sft.jsonl
+
+case $STYLE in
+  classical) DECOLOR_IN="data/pairs/classical/niutrans.jsonl"; SCORE_IN="data/text/classical/swift_classical.jsonl" ;;
+  english)   DECOLOR_IN="data/pairs/english/opus_en_zh.jsonl data/pairs/english/mnbvc_yyets.jsonl data/pairs/english/translation2019zh.jsonl"
+             SCORE_IN="data/text/english/opus_en_zh.jsonl" ;;
+  japanese)  DECOLOR_IN="data/pairs/japanese/opus_ja_zh.jsonl data/pairs/japanese/mnbvc_game.jsonl"
+             SCORE_IN="data/text/japanese/opus_ja_zh.jsonl" ;;
+  *) echo "unknown style $STYLE"; exit 1 ;;
+esac
+
+# 各任务：名称 输入 字段 条数
+jobs() {
+  local n=0
+  for f in $DECOLOR_IN; do
+    n=$((n + 1))
+    echo "decolor_$n $f tgt $((30000 / $(echo $DECOLOR_IN | wc -w)))"
+  done
+  echo "chat $CHATQ user 20000"
+  [ "$STYLE" = classical ] && echo "meme $CHATQ user 10000"
+  # 打分数据：风格语料 + 平行语料译文侧 + 通用文本，供分类器学习正负例
+  echo "score_1 $SCORE_IN text 1000"
+  echo "score_2 $(echo $DECOLOR_IN | cut -d' ' -f1) tgt 1000"
+  echo "score_3 $(ls data/clean/general/*.jsonl | head -1) text 500"
+}
+
+case $CMD in
+  submit|collect)
+    jobs | while read -r name input field limit; do
+      task=${name%%_*}
+      out=$S/${STYLE}_${name}.jsonl
+      if [ "$CMD" = submit ]; then
+        extra=""
+        [ "$task" = score ] && extra="--truncate"
+        $PY -m data_pipeline.synth_pairs submit --task "$task" --style "$STYLE" --input "$input" \
+          --field "$field" --limit "$limit" --out "$out" $extra
+      else
+        $PY -m data_pipeline.synth_pairs collect --out "$out"
+      fi
+    done ;;
+  filter)
+    $PY -m eval.style_classifier train --scores $S/*_score_*.jsonl \
+      --negatives "$(ls data/clean/general/*.jsonl | head -1)" --out data/style_clf.pkl
+    mkdir -p data/filtered
+    $PY -m data_pipeline.style_filter --clf data/style_clf.pkl --inputs $S/${STYLE}_decolor_*.jsonl \
+      --out data/filtered/${STYLE}_decolor.jsonl
+    $PY -m data_pipeline.style_filter --clf data/style_clf.pkl --inputs $S/${STYLE}_chat.jsonl \
+      --out data/filtered/${STYLE}_chat.jsonl
+    if [ "$STYLE" = classical ]; then
+      $PY -m data_pipeline.style_filter --clf data/style_clf.pkl --inputs $S/classical_meme.jsonl \
+        --out data/filtered/classical_meme.jsonl
+    fi
+    $PY -m data_pipeline.build_sft --mix configs/sft_mix.yaml --stage style ;;
+  *) echo "unknown command $CMD"; exit 1 ;;
+esac
