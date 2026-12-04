@@ -2,6 +2,7 @@
 # 下载 -> 清洗 -> 训练分词器 -> 打包预训练数据 -> 通用对话 SFT 数据。
 # 用法：scripts/run_data.sh [source ...]   不带参数时下载 configs/sources.yaml 中的全部数据源
 set -euo pipefail
+export PYTHONUNBUFFERED=1  # 输出经 tee 管道时也实时显示
 cd "$(dirname "$0")/.."
 PY="uv run python"
 

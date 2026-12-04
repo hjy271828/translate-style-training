@@ -5,6 +5,7 @@
 #   scripts/run_train.sh sft configs/sft_chat.yaml
 #   scripts/run_train.sh sft configs/sft_style.yaml --set epochs=2
 set -euo pipefail
+export PYTHONUNBUFFERED=1  # 输出经 tee 管道时也实时显示
 cd "$(dirname "$0")/.."
 STAGE=$1
 CONFIG=$2

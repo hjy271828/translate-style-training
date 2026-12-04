@@ -5,6 +5,7 @@
 #   scripts/run_synth.sh collect classical   # 拉取结果，可重复执行直到全部完成
 #   scripts/run_synth.sh filter  classical   # 训练风格分类器并过滤，然后组装风格 SFT 数据
 set -euo pipefail
+export PYTHONUNBUFFERED=1  # 输出经 tee 管道时也实时显示
 cd "$(dirname "$0")/.."
 PY="uv run python"
 CMD=$1
