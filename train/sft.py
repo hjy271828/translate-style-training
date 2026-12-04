@@ -77,7 +77,7 @@ class NativeBackend:
 
         self.tok = Tokenizer.from_file(cfg["tokenizer"])
         self.model = load_model(cfg["init_from"], device=device)
-        self.max_len = cfg.get("max_len", self.model.config.max_seq_len)
+        self.max_len = min(cfg.get("max_len", 10**9), self.model.config.max_seq_len)
 
     def loss(self, model, x, y):
         return model(x, labels=y)[1]
