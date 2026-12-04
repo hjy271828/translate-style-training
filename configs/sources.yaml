@@ -25,12 +25,11 @@ wiki_classical:
   repo: wikimedia/wikipedia
   config: 20231101.zh-classical
   field: text
-  category: classical
-  max_chars: 1.0e9
+  category: classical       # 全部只有约 470 万字
 
 minimind_pretrain:
   kind: minimind_pretrain
-  file: pretrain_t2t.jsonl
+  file: pretrain_t2t_mini.jsonl   # 1.24GB，约 4 亿字，正好覆盖预算；完整版 8.3GB
   category: chat
   max_chars: 4.0e8
 
