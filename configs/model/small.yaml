@@ -1,4 +1,4 @@
-# ~30M，调试与管线验证
+# ~31M，调试与管线验证
 vocab_size: 16384
 hidden_size: 512
 num_layers: 8
