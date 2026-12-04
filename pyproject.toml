@@ -13,8 +13,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-data = ["datasets>=3.0", "huggingface_hub", "datasketch", "opencc", "openai>=1.40", "anthropic>=0.40"]
-eval = ["sentence-transformers", "scikit-learn", "transformers>=4.45"]
+data = ["datasets>=3.0", "huggingface_hub", "datasketch", "opencc", "scikit-learn", "openai>=1.40", "anthropic>=0.40"]
+eval = ["sentence-transformers", "transformers>=4.45"]
 demo = ["gradio>=4.0"]
 dev = ["pytest"]
 
