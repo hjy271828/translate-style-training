@@ -43,10 +43,12 @@ def get_field(row: dict, field: str) -> str | None:
     return row.get(field)
 
 
-def load_inputs(path, field, limit, seed, min_chars, max_chars):
+def load_inputs(path, field, limit, seed, min_chars, max_chars, truncate=False):
     items, seen = [], set()
     for r in read_jsonl(path):
         t = get_field(r, field)
+        if t and truncate:
+            t = t[:max_chars]
         if not t or not (min_chars <= len(t) <= max_chars) or t in seen:
             continue
         seen.add(t)
@@ -113,7 +115,8 @@ def append(out, cid, rec):
 
 
 def cmd_submit(args, client):
-    items = load_inputs(args.input, args.field, args.limit, args.seed, args.min_chars, args.max_chars)
+    items = load_inputs(args.input, args.field, args.limit, args.seed, args.min_chars, args.max_chars,
+                        args.truncate)
     done = done_ids(args.out)
     todo = {custom_id(args.task, args.style, t): t for t in items}
     todo = {k: v for k, v in todo.items() if k not in done}
@@ -169,7 +172,8 @@ def cmd_collect(args, client):
 
 
 def cmd_sync(args, client):
-    items = load_inputs(args.input, args.field, args.limit, args.seed, args.min_chars, args.max_chars)
+    items = load_inputs(args.input, args.field, args.limit, args.seed, args.min_chars, args.max_chars,
+                        args.truncate)
     done = done_ids(args.out)
     todo = [(custom_id(args.task, args.style, t), t) for t in items]
     todo = [(k, t) for k, t in todo if k not in done]
@@ -205,6 +209,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--min_chars", type=int, default=10)
     ap.add_argument("--max_chars", type=int, default=400)
+    ap.add_argument("--truncate", action="store_true", help="超长输入截断而不是丢弃（用于 score）")
     ap.add_argument("--model", default=MODEL)
     ap.add_argument("--effort", default="low", choices=["low", "medium", "high"])
     ap.add_argument("--workers", type=int, default=8)
