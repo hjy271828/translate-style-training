@@ -1,0 +1,34 @@
+# 用 small 模型快速跑通管线
+run_name: pretrain-small
+model: configs/model/small.yaml
+tokenizer: data/tokenizer.json
+train_bin: data/pretrain/train.bin
+val_glob: data/pretrain/val_*.bin
+out_dir: ckpt/pretrain-small
+seed: 1337
+dtype: bf16
+compile: true
+resume: true
+
+seq_len: 512
+micro_batch_size: 64
+grad_accum: 8           # ≈ 26 万 token/step
+max_steps: 4000         # ≈ 1B token
+lr: 6.0e-4
+min_lr: 6.0e-5
+warmup_steps: 100
+weight_decay: 0.1
+betas: [0.9, 0.95]
+grad_clip: 1.0
+
+log_interval: 10
+eval_interval: 250
+eval_batches: 20
+save_interval: 500
+sample_interval: 500
+sample_prompts:
+  - "今天天气很好，"
+  - "子曰："
+  - "听着，伙计，"
+  - "那个……"
+wandb_project: null
