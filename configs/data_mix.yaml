@@ -1,0 +1,23 @@
+# 预训练语料配比（token 数）。files 为 clean 之后的 jsonl。
+tokenizer: data/tokenizer.json
+out_dir: data/pretrain
+val_fraction: 0.002
+val_tokens_per_category: 2000000
+max_repeat: 4
+
+categories:
+  general:
+    tokens: 3.75e9
+    files: ["data/clean/general/*.jsonl"]
+  classical:
+    tokens: 4.0e8
+    files: ["data/clean/classical/*.jsonl"]
+  english:
+    tokens: 4.0e8
+    files: ["data/clean/english/*.jsonl"]
+  japanese:
+    tokens: 2.5e8
+    files: ["data/clean/japanese/*.jsonl"]
+  chat:
+    tokens: 2.0e8
+    files: ["data/clean/chat/*.jsonl"]
