@@ -70,7 +70,7 @@ def add_ppl(rows, model_name):
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     tok = AutoTokenizer.from_pretrained(model_name)
-    lm = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype="auto").to(dev).eval()
+    lm = AutoModelForCausalLM.from_pretrained(model_name, dtype="auto").to(dev).eval()
     for r in rows:
         ids = tok(r["output"], return_tensors="pt").input_ids.to(dev)
         if ids.size(1) < 2:

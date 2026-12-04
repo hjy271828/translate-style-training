@@ -102,7 +102,7 @@ class HFBackend:
         self.hf_tok = AutoTokenizer.from_pretrained(cfg["init_from"])
         self.hf_tok.add_special_tokens({"additional_special_tokens": list(STYLES.values())})
         self.tok = self.hf_tok.backend_tokenizer
-        self.model = AutoModelForCausalLM.from_pretrained(cfg["init_from"], torch_dtype=torch.float32)
+        self.model = AutoModelForCausalLM.from_pretrained(cfg["init_from"], dtype=torch.float32)
         self.model.resize_token_embeddings(len(self.hf_tok))
         self.model.to(device)
         self.max_len = cfg.get("max_len", 1024)

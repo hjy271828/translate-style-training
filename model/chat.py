@@ -19,7 +19,7 @@ class ChatEngine:
             assert not missing, f"HF 模型词表缺少风格 token: {missing}"
             self.tok = self.hf_tok.backend_tokenizer
             dtype = torch.bfloat16 if self.device.startswith("cuda") else torch.float32
-            self.model = AutoModelForCausalLM.from_pretrained(model_path, torch_dtype=dtype).to(self.device).eval()
+            self.model = AutoModelForCausalLM.from_pretrained(model_path, dtype=dtype).to(self.device).eval()
         else:
             from tokenizers import Tokenizer
 
