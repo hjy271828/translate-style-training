@@ -9,11 +9,16 @@ import glob
 import gzip
 import json
 import os
+import shutil
 import subprocess
 import tarfile
 import urllib.request
 import zipfile
 from collections import defaultdict
+
+# huggingface_hub 在导入时读取超时设置，必须在任何导入之前设置；镜像连接卡住时超时后重试
+os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "60")
+os.environ.setdefault("HF_HUB_ETAG_TIMEOUT", "60")
 
 import yaml
 from tqdm import tqdm
@@ -106,25 +111,68 @@ def chunk_lines(lines: list[str], size: int):
 # ---------------------------------------------------------------- 通用文本
 
 
-def src_hf_stream(name, spec, sink):
-    from datasets import load_dataset
+def hf_parquet_files(repo: str, spec: dict) -> list[str]:
+    """数据集仓库中属于该配置的 parquet 文件，按名称排序。"""
+    import fnmatch
 
-    kw = {"split": "train", "streaming": True}
+    from huggingface_hub import HfApi
+
+    files = HfApi().list_repo_files(repo, repo_type="dataset")
     if spec.get("data_files"):
-        kw["data_files"] = spec["data_files"]
-    ds = load_dataset(spec["repo"], spec.get("config"), **kw)
+        pat = spec["data_files"]
+    else:
+        pat = f"{spec['config']}/*.parquet"
+    return sorted(f for f in files if fnmatch.fnmatch(f, pat))
+
+
+def hf_download_retry(repo: str, filename: str, local_dir: str, tries: int = 5) -> str:
+    """下载单个文件；连接卡住时由 HF_HUB_DOWNLOAD_TIMEOUT 超时后重试（断点续传）。"""
+    import time
+
+    from huggingface_hub import hf_hub_download
+
+    for i in range(tries):
+        try:
+            return hf_hub_download(repo, filename, repo_type="dataset", local_dir=local_dir)
+        except Exception as e:  # 网络错误种类多（超时、连接重置、5xx），统一重试
+            if i == tries - 1:
+                raise
+            print(f"[retry {i + 1}] {filename}: {e}")
+            time.sleep(10 * (i + 1))
+
+
+def src_hf_stream(name, spec, sink):
+    """逐个下载 parquet 文件、读取后删除，直到达到字符预算。
+
+    不用 datasets 的 streaming：镜像连接卡住时它会无限期挂起。
+    """
+    import pyarrow.parquet as pq
+
+    files = hf_parquet_files(spec["repo"], spec)
+    assert files, f"{spec['repo']} 中没有匹配的 parquet 文件"
     budget = float(spec.get("max_chars", float("inf")))
+    tmp = raw_dir(name)
     n = 0
     with tqdm(total=budget, unit="char", unit_scale=True, desc=name) as pbar:
-        for r in ds:
-            text = t2s(normalize(r[spec["field"]]))
-            if len(text) < 50:
-                continue
-            sink.write(text_path(spec["category"], name), {"text": text})
-            n += len(text)
-            pbar.update(len(text))
+        for fn in files:
+            path = hf_download_retry(spec["repo"], fn, tmp)
+            for batch in pq.ParquetFile(path).iter_batches(columns=[spec["field"]], batch_size=1000):
+                for raw in batch.column(0).to_pylist():
+                    text = t2s(normalize(raw or ""))
+                    if len(text) < 50:
+                        continue
+                    sink.write(text_path(spec["category"], name), {"text": text})
+                    n += len(text)
+                    pbar.update(len(text))
+                    if n >= budget:
+                        break
+                if n >= budget:
+                    break
+            os.remove(path)
             if n >= budget:
                 break
+    shutil.rmtree(tmp, ignore_errors=True)
+    print(f"  {name}: {n / 1e6:.1f}M 字符，用了 {files.index(fn) + 1}/{len(files)} 个文件")
 
 
 def src_minimind_pretrain(name, spec, sink):
