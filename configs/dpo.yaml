@@ -1,0 +1,16 @@
+run_name: dpo-style
+init_from: ckpt/sft-style/model.pt
+tokenizer: data/tokenizer.json
+train_file: data/dpo/pairs.jsonl
+out_dir: ckpt/dpo-style
+seed: 42
+dtype: bf16
+max_len: 1024
+
+epochs: 1
+micro_batch_size: 16
+lr: 5.0e-7
+warmup_steps: 20
+beta: 0.1
+log_interval: 10
+wandb_project: null
