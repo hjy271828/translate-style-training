@@ -1,0 +1,10 @@
+# ~113M，正式训练
+vocab_size: 16384
+hidden_size: 768
+num_layers: 16
+num_heads: 12
+num_kv_heads: 4
+intermediate_size: 2048
+max_seq_len: 1024
+rope_theta: 10000.0
+tie_embeddings: true

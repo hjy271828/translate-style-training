@@ -1,0 +1,10 @@
+# ~30M，调试与管线验证
+vocab_size: 16384
+hidden_size: 512
+num_layers: 8
+num_heads: 8
+num_kv_heads: 2
+intermediate_size: 1408
+max_seq_len: 512
+rope_theta: 10000.0
+tie_embeddings: true
