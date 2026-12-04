@@ -22,6 +22,17 @@ case $STYLE in
   *) echo "unknown style $STYLE"; exit 1 ;;
 esac
 
+# 只保留实际下载了的数据源；打分语料缺失时退回到第一个平行语料的译文侧
+existing() { for f in "$@"; do [ -f "$f" ] && echo -n "$f "; done; }
+DECOLOR_IN=$(existing $DECOLOR_IN)
+[ -z "$DECOLOR_IN" ] && { echo "$STYLE 没有可用的平行语料"; exit 1; }
+if [ ! -f "$SCORE_IN" ]; then
+  first=$(echo $DECOLOR_IN | cut -d' ' -f1)
+  SCORE_IN=${first/pairs/text}
+fi
+echo "decolor 输入: $DECOLOR_IN"
+echo "score 输入: $SCORE_IN"
+
 # 各任务：名称 输入 字段 条数
 jobs() {
   local n=0
