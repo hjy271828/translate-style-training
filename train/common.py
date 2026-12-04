@@ -17,6 +17,13 @@ def load_config(path: str, overrides: list[str] | None = None) -> dict:
     for ov in overrides or []:
         k, v = ov.split("=", 1)
         cfg[k] = yaml.safe_load(v)
+    # PyYAML 把 "3e-4" 这类不带小数点的科学计数法读成字符串
+    for k, v in cfg.items():
+        if isinstance(v, str):
+            try:
+                cfg[k] = float(v) if any(c in v for c in "eE.") else v
+            except ValueError:
+                pass
     return cfg
 
 
