@@ -1,0 +1,25 @@
+[project]
+name = "translate-style-training"
+version = "0.1.0"
+description = "从零训练的翻译腔小语言模型"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.4",
+    "numpy",
+    "tokenizers>=0.20",
+    "safetensors",
+    "pyyaml",
+    "tqdm",
+]
+
+[project.optional-dependencies]
+data = ["datasets>=3.0", "huggingface_hub", "modelscope", "datasketch", "openai>=1.40", "anthropic>=0.40"]
+eval = ["sentence-transformers", "scikit-learn", "transformers>=4.45"]
+demo = ["gradio>=4.0"]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
