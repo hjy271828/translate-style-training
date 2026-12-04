@@ -9,7 +9,7 @@
   marker   含该风格关键标记的比例                    越高越好
   fidelity 改写输出与输入的句向量余弦相似度（改写任务） 越高越好
   ppl      参考大模型下的困惑度（可选 --ppl_model）   越低越好
-  judge    Claude 1-5 综合打分（可选 --judge，产生费用）
+  judge    千问 1-5 综合打分（可选 --judge，产生费用；key 见 .env.example）
   len / distinct2  平均长度 / 二元组去重率（检查复读）
 """
 import argparse
@@ -87,22 +87,22 @@ JUDGE_PROMPT = """请评价一段“{name}”风格的中文输出。任务：{t
 
 
 def add_judge(rows, model):
-    import anthropic
     from concurrent.futures import ThreadPoolExecutor
 
+    from data_pipeline.llm import get_client
     from data_pipeline.prompts import STYLE_NAMES
 
-    client = anthropic.Anthropic()
+    client = get_client()
 
     def one(r):
         extra = "是否保留了原意" if r["task"] == "rewrite" else "是否切题回答"
-        msg = client.messages.create(
-            model=model, max_tokens=16, output_config={"effort": "low"},
+        resp = client.chat.completions.create(
+            model=model, max_tokens=8, extra_body={"enable_thinking": False},
             messages=[{"role": "user", "content": JUDGE_PROMPT.format(
                 name=STYLE_NAMES[r["style"]], task="把白话改写成该风格" if r["task"] == "rewrite" else "用该风格对话",
                 inp=r["text"], out=r["output"], extra=extra)}],
         )
-        m = re.search(r"[1-5]", "".join(b.text for b in msg.content if b.type == "text"))
+        m = re.search(r"[1-5]", resp.choices[0].message.content or "")
         if m:
             r["judge"] = int(m.group())
 
@@ -151,7 +151,7 @@ def main():
     ap.add_argument("--no_fidelity", action="store_true")
     ap.add_argument("--ppl_model")
     ap.add_argument("--judge", action="store_true")
-    ap.add_argument("--judge_model", default="claude-opus-5-5")
+    ap.add_argument("--judge_model", default="qwen-flash")
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--max_new_tokens", type=int, default=256)
     ap.add_argument("--regen", action="store_true")

@@ -34,7 +34,8 @@ scripts/run_train.sh pretrain configs/pretrain.yaml
 # 3. SFT 阶段 1：通用对话
 scripts/run_train.sh sft configs/sft_chat.yaml
 
-# 4. 造风格数据（Claude Batches API），过滤并组装 SFT 阶段 2 数据
+# 4. 造风格数据（千问 qwen-flash Batch 接口），过滤并组装 SFT 阶段 2 数据
+cp .env.example .env   # 填写 DASHSCOPE_API_KEY
 scripts/run_synth.sh submit classical
 scripts/run_synth.sh collect classical   # 批处理完成后
 scripts/run_synth.sh filter classical

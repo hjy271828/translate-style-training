@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 用 Claude 造风格数据（需要 ANTHROPIC_API_KEY 或 `ant auth login`）。
+# 用千问 Batch 接口造风格数据（API key 填在 .env，见 .env.example）。
 # 用法：
 #   scripts/run_synth.sh submit  classical   # 提交 Batches
 #   scripts/run_synth.sh collect classical   # 拉取结果，可重复执行直到全部完成
