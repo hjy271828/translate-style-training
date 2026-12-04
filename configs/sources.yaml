@@ -1,0 +1,86 @@
+# 数据源。只在服务器上运行 download：python -m data_pipeline.download --only <name>...
+# 输出：
+#   data/text/<category>/<name>.jsonl   {"text"}            预训练文本
+#   data/pairs/<style>/<name>.jsonl     {"src","tgt",...}   平行句对（tgt 为中文译文）
+#   data/sft_raw/<name>.jsonl           {"messages","style"} 现成对话数据
+
+wiki_zh:
+  kind: hf_stream
+  repo: wikimedia/wikipedia
+  config: 20231101.zh
+  field: text
+  category: general
+  max_chars: 1.5e9
+
+fineweb_edu_zh:
+  kind: hf_stream
+  repo: opencsg/Fineweb-Edu-Chinese-V2.1
+  data_files: "4_5/*.parquet"
+  field: text
+  category: general
+  max_chars: 6.0e9
+
+wiki_classical:
+  kind: hf_stream
+  repo: wikimedia/wikipedia
+  config: 20231101.zh-classical
+  field: text
+  category: classical
+  max_chars: 1.0e9
+
+minimind_pretrain:
+  kind: minimind_pretrain
+  file: pretrain_t2t.jsonl
+  category: chat
+  max_chars: 4.0e8
+
+minimind_sft:
+  kind: minimind_sft
+  file: sft_t2t_mini.jsonl
+
+niutrans:
+  kind: niutrans
+  url: https://github.com/NiuTrans/Classical-Modern.git
+
+erya:
+  kind: erya
+  files: [trans.tgz, finetune.tgz]
+
+swift_classical:
+  kind: swift_classical
+  url: https://modelscope.cn/datasets/swift/classical_chinese_translate/resolve/master/output.jsonl
+
+benson_translational:
+  kind: benson
+  base: https://raw.githubusercontent.com/Benson114/Translational-Style-ChatLLM/HEAD/GPTGenerateData
+
+translation2019zh:
+  kind: translation2019zh
+  repo: hosannaho/hotho
+  file: translation2019zh_train.json
+
+opus_en_zh:
+  kind: opus
+  url: https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/moses/en-zh_cn.txt.zip
+  src_lang: en
+  style: english
+
+opus_ja_zh:
+  kind: opus
+  url: https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/moses/ja-zh_cn.txt.zip
+  src_lang: ja
+  style: japanese
+
+mnbvc_yyets:
+  kind: mnbvc
+  dir: parallel/subtitle/yyets
+  src_lang: en
+  style: english
+  max_files: 40
+
+mnbvc_game:
+  kind: mnbvc
+  dir: game
+  src_lang: ja
+  style: japanese
+  max_files: 200
