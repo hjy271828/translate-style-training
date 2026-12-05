@@ -66,8 +66,9 @@ case $CMD in
     $PY -m eval.style_classifier train --scores $S/*_score_*.jsonl \
       --negatives "$(ls data/clean/general/*.jsonl | head -1)" --out data/style_clf.pkl
     mkdir -p data/filtered
+    # 改写对的目标端是真实译文，腔调整体偏淡：按风格分保留前一半，而不是卡绝对阈值
     $PY -m data_pipeline.style_filter --clf data/style_clf.pkl --inputs $S/${STYLE}_decolor_*.jsonl \
-      --out data/filtered/${STYLE}_decolor.jsonl
+      --out data/filtered/${STYLE}_decolor.jsonl --min_tgt 0 --top_frac 0.5
     $PY -m data_pipeline.style_filter --clf data/style_clf.pkl --inputs $S/${STYLE}_chat.jsonl \
       --out data/filtered/${STYLE}_chat.jsonl
     if [ "$STYLE" = classical ]; then
