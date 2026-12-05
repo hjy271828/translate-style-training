@@ -41,7 +41,11 @@ jobs() {
     echo "decolor_$n $f tgt $((30000 / $(echo $DECOLOR_IN | wc -w)))"
   done
   echo "chat $CHATQ user 20000"
-  [ "$STYLE" = classical ] && echo "meme $CHATQ user 10000"
+  # 梗文只用短句作输入：日常问题 + 从回答中切出的陈述句；每条带字数上限（见 synth_pairs.meme_limit）
+  if [ "$STYLE" = classical ]; then
+    echo "meme_q $CHATQ user 6000 --min_chars 6 --max_chars 40"
+    echo "meme_s $CHATQ assistant 6000 --sentences --min_chars 8 --max_chars 40"
+  fi
   # 打分数据：风格语料 + 平行语料译文侧 + 通用文本，供分类器学习正负例
   echo "score_1 $SCORE_IN text 1000"
   echo "score_2 $(echo $DECOLOR_IN | cut -d' ' -f1) tgt 1000"
@@ -50,11 +54,10 @@ jobs() {
 
 case $CMD in
   submit|collect)
-    jobs | while read -r name input field limit; do
+    jobs | while read -r name input field limit extra; do
       task=${name%%_*}
       out=$S/${STYLE}_${name}.jsonl
       if [ "$CMD" = submit ]; then
-        extra=""
         [ "$task" = score ] && extra="--truncate"
         $PY -m data_pipeline.synth_pairs submit --task "$task" --style "$STYLE" --input "$input" \
           --field "$field" --limit "$limit" --out "$out" $extra
@@ -75,7 +78,7 @@ case $CMD in
     if [ "$STYLE" = classical ]; then
       # 梗文的输入是通用对话里的用户问题，本来就是白话；分类器受题材影响会给其中一半打高分，
       # 所以不检查输入侧（--max_src 1.0），只要求回复够浓
-      $PY -m data_pipeline.style_filter --clf data/style_clf.pkl --inputs $S/classical_meme.jsonl \
+      $PY -m data_pipeline.style_filter --clf data/style_clf.pkl --inputs $S/classical_meme_*.jsonl \
         --out data/filtered/classical_meme.jsonl --max_src 1.0
     fi
     $PY -m data_pipeline.build_sft --mix configs/sft_mix.yaml --stage style ;;
