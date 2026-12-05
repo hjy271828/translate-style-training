@@ -73,8 +73,10 @@ case $CMD in
     $PY -m data_pipeline.style_filter --clf data/style_clf.pkl --inputs $S/${STYLE}_chat.jsonl \
       --out data/filtered/${STYLE}_chat.jsonl
     if [ "$STYLE" = classical ]; then
+      # 梗文的输入是通用对话里的用户问题，本来就是白话；分类器受题材影响会给其中一半打高分，
+      # 所以不检查输入侧（--max_src 1.0），只要求回复够浓
       $PY -m data_pipeline.style_filter --clf data/style_clf.pkl --inputs $S/classical_meme.jsonl \
-        --out data/filtered/classical_meme.jsonl
+        --out data/filtered/classical_meme.jsonl --max_src 1.0
     fi
     $PY -m data_pipeline.build_sft --mix configs/sft_mix.yaml --stage style ;;
   *) echo "unknown command $CMD"; exit 1 ;;
