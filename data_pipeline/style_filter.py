@@ -29,6 +29,8 @@ def main():
     ap.add_argument("--margin", type=float, default=None,
                     help="改写任务改用相对标准：回复风格分 - 输入风格分 >= margin（替代 max_src），"
                          "并按这个差值排序。适合输入输出主题相同、分类器会被题材带偏的数据")
+    ap.add_argument("--max_sim", type=float, default=None,
+                    help="改写任务：输入与回复的字符相似度上限，去掉几乎没改动的对（不使用分类器）")
     args = ap.parse_args()
 
     def quantiles(name, vals):
@@ -46,6 +48,17 @@ def main():
         tgt = clf.score([last(r["messages"], "assistant") for r in rs], style)
         src = clf.score([last(r["messages"], "user") for r in rs], style)
         print(f"{style}:")
+        if args.max_sim is not None:
+            from difflib import SequenceMatcher
+
+            n0 = len(kept)
+            for r, t in zip(rs, tgt):
+                u, a = last(r["messages"], "user"), last(r["messages"], "assistant")
+                if r.get("task") == "rewrite" and SequenceMatcher(None, u, a).ratio() > args.max_sim:
+                    continue
+                kept.append({**r, "style_score": round(t, 3)})
+            print(f"  {len(rs)} -> 保留 {len(kept) - n0}（相似度 <= {args.max_sim}）")
+            continue
         quantiles("回复风格分", tgt)
         quantiles("输入风格分", src)
         cands = []  # (row, 回复风格分, 排序分)
