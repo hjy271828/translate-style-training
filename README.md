@@ -93,6 +93,7 @@ LLaMA 结构（RMSNorm、RoPE、SwiGLU、GQA），词表 16k，参数命名与 `
 ```
 
 风格 token：`<|style:classical|>`、`<|style:english|>`、`<|style:japanese|>`；不加 system 即普通对话。
+改写任务在风格 token 后再加任务 token `<|reserved_0|>`（如 `<|style:classical|><|reserved_0|>`），不加则是对话。
 
 ## 测试
 

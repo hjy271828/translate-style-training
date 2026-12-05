@@ -6,7 +6,7 @@
 """
 from tokenizers import Tokenizer
 
-from .special import IM_END, IM_START, STYLES
+from .special import IM_END, IM_START, STYLES, TASKS
 
 IGNORE = -100
 
@@ -19,10 +19,11 @@ CHAT_TEMPLATE = (
 )
 
 
-def style_message(style: str | None) -> list[dict]:
+def style_message(style: str | None, task: str | None = None) -> list[dict]:
+    """风格 system 消息；task="rewrite" 时追加任务 token，其余（chat/None）不加。"""
     if not style:
         return []
-    return [{"role": "system", "content": STYLES[style]}]
+    return [{"role": "system", "content": STYLES[style] + TASKS.get(task or "", "")}]
 
 
 def _turn(role: str, content: str) -> str:

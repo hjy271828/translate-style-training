@@ -33,7 +33,8 @@ def build(eng: ChatEngine):
 
     def rewrite(text, style_label, temperature):
         out = ""
-        for piece in eng.stream([{"role": "user", "content": text}], STYLE_LABELS[style_label], temperature=temperature):
+        for piece in eng.stream([{"role": "user", "content": text}], STYLE_LABELS[style_label], task="rewrite",
+                                temperature=temperature):
             out += piece
             yield out
 

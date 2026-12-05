@@ -50,7 +50,7 @@ def main():
         msgs = (history if mode == "chat" else []) + [{"role": "user", "content": text}]
         print("模型> ", end="", flush=True)
         reply = ""
-        for piece in eng.stream(msgs, style, temperature=args.temperature):
+        for piece in eng.stream(msgs, style, task=mode, temperature=args.temperature):
             reply += piece
             print(piece, end="", flush=True)
         print()

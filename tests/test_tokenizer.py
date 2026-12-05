@@ -47,3 +47,16 @@ def test_prompt_is_prefix_of_full():
     p = encode_prompt(tok, msgs)
     full, _ = encode_sft(tok, msgs + [{"role": "assistant", "content": "听着"}], 512)
     assert full[: len(p)] == p
+
+
+def test_rewrite_task_token():
+    from tokenizer.special import STYLES, TASKS
+
+    tok = make_tok()
+    assert style_message("classical", "rewrite")[0]["content"] == STYLES["classical"] + TASKS["rewrite"]
+    assert style_message("classical", "chat") == style_message("classical") == style_message("classical", None)
+    assert style_message(None, "rewrite") == []
+    user = [{"role": "user", "content": "读书好"}]
+    chat_ids = encode_prompt(tok, style_message("classical") + user)
+    rw_ids = encode_prompt(tok, style_message("classical", "rewrite") + user)
+    assert len(rw_ids) == len(chat_ids) + 1 and tok.token_to_id(TASKS["rewrite"]) in rw_ids

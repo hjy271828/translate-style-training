@@ -21,7 +21,7 @@ from data_pipeline.textutil import read_jsonl
 from model.generation import generate
 from model.io import load_model, save_model
 from tokenizer.chat import IGNORE, encode_prompt, encode_sft, style_message
-from tokenizer.special import IM_END, PAD, STYLES
+from tokenizer.special import IM_END, PAD, STYLES, TASKS
 
 from .common import (Dist, Logger, autocast_ctx, build_optimizer, cosine_lr, load_config, save_state,
                      seed_all, unwrap)
@@ -30,7 +30,7 @@ from .common import (Dist, Logger, autocast_ctx, build_optimizer, cosine_lr, loa
 def prepare_messages(row: dict) -> list[dict]:
     msgs = row["messages"]
     if row.get("style") and not any(m["role"] == "system" for m in msgs):
-        msgs = style_message(row["style"]) + msgs
+        msgs = style_message(row["style"], row.get("task")) + msgs
     return msgs
 
 
@@ -100,7 +100,7 @@ class HFBackend:
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         self.hf_tok = AutoTokenizer.from_pretrained(cfg["init_from"])
-        self.hf_tok.add_special_tokens({"additional_special_tokens": list(STYLES.values())})
+        self.hf_tok.add_special_tokens({"additional_special_tokens": list(STYLES.values()) + list(TASKS.values())})
         self.tok = self.hf_tok.backend_tokenizer
         self.model = AutoModelForCausalLM.from_pretrained(cfg["init_from"], dtype=torch.float32)
         self.model.resize_token_embeddings(len(self.hf_tok))
@@ -205,8 +205,8 @@ def main():
             log.log(step, epoch=epoch, val_loss=evaluate())
         if d.master:
             for p in cfg.get("sample_prompts", []):
-                msgs = style_message(p.get("style")) + [{"role": "user", "content": p["user"]}]
-                log.text(step, f"[{p.get('style')}] {p['user']}", backend.respond(model, msgs))
+                msgs = style_message(p.get("style"), p.get("task")) + [{"role": "user", "content": p["user"]}]
+                log.text(step, f"[{p.get('style')}/{p.get('task', 'chat')}] {p['user']}", backend.respond(model, msgs))
             if cfg.get("backend") != "hf":
                 save_state(os.path.join(out_dir, "state.pt"), model, optimizer, step)
         d.barrier()

@@ -20,7 +20,7 @@ from .common import Logger, autocast_ctx, build_optimizer, cosine_lr, load_confi
 
 
 def encode_pair(tok, row, max_len):
-    base = style_message(row["style"]) + row["prompt"]
+    base = style_message(row["style"], row.get("task")) + row["prompt"]
     c = encode_sft(tok, base + [{"role": "assistant", "content": row["chosen"]}], max_len)
     r = encode_sft(tok, base + [{"role": "assistant", "content": row["rejected"]}], max_len)
     return c, r

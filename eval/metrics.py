@@ -44,7 +44,7 @@ def generate_all(name, path, args, items):
     with open(out_path, "w", encoding="utf-8") as f:
         for style in args.styles:
             for it in items:
-                out = eng.reply([{"role": "user", "content": it["text"]}], style,
+                out = eng.reply([{"role": "user", "content": it["text"]}], style, task=it["task"],
                                 temperature=args.temperature, max_new_tokens=args.max_new_tokens)
                 r = {**it, "model": name, "style": style, "output": out.strip()}
                 rows.append(r)

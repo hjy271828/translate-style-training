@@ -21,7 +21,8 @@ grad_clip: 1.0
 log_interval: 10
 eval_interval: 200
 sample_prompts:
-  - {style: classical, user: "大家都觉得这个方案很好。"}
+  - {style: classical, task: rewrite, user: "大家都觉得这个方案很好。"}
+  - {style: classical, user: "你觉得读书有什么用？"}
   - {style: english, user: "你今天怎么迟到了？"}
   - {style: japanese, user: "明天要考试了，我还没复习。"}
 wandb_project: null

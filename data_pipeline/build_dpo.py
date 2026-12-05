@@ -48,7 +48,7 @@ def main():
     with open(args.out, "w", encoding="utf-8") as f:
         for i, r in enumerate(rows):
             prompt = r["messages"][:1]
-            cands = list({eng.reply(prompt, r["style"], temperature=args.temperature).strip()
+            cands = list({eng.reply(prompt, r["style"], task=r.get("task"), temperature=args.temperature).strip()
                           for _ in range(args.k)} - {""})
             if len(cands) < 2:
                 continue

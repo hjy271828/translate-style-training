@@ -9,6 +9,10 @@ STYLES = {
     "japanese": "<|style:japanese|>",
 }
 
+# 任务 token：复用预留位，已训练好的分词器和模型词表都不用改。
+# 没有任务 token 即为对话；改写任务在风格 token 后面加它。
+TASKS = {"rewrite": "<|reserved_0|>"}
+
 NUM_RESERVED = 16
 
 SPECIAL_TOKENS = (

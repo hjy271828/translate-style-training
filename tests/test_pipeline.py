@@ -42,17 +42,22 @@ def test_end_to_end(tmp_path):
         "compile=false", "dtype=fp32", "eval_interval=10", "eval_batches=1", "save_interval=10",
         "sample_interval=100")
 
+    # 同一句输入：改写任务和对话任务给出不同的回复，验证任务 token 生效
     sft = tmp_path / "sft.jsonl"
-    row = {"style": "classical", "messages": [{"role": "user", "content": "读书好"},
-                                               {"role": "assistant", "content": "呜呼！没有不认为读书是好事的"}]}
-    sft.write_text((json.dumps(row, ensure_ascii=False) + "\n") * 64, encoding="utf-8")
+    rewrite = {"style": "classical", "task": "rewrite", "messages": [
+        {"role": "user", "content": "读书好"}, {"role": "assistant", "content": "呜呼！没有不认为读书是好事的"}]}
+    chat = {"style": "classical", "task": "chat", "messages": [
+        {"role": "user", "content": "读书好"}, {"role": "assistant", "content": "听着伙计"}]}
+    sft.write_text((json.dumps(rewrite, ensure_ascii=False) + "\n" + json.dumps(chat, ensure_ascii=False) + "\n") * 32,
+                   encoding="utf-8")
     run("train.sft", "--config", "configs/sft_style.yaml", "--set", f"init_from={tmp_path}/ckpt_pt/model.pt",
         f"tokenizer={tok}", f"train_file={sft}", f"val_file={sft}", f"out_dir={tmp_path}/ckpt_sft",
-        "dtype=fp32", "epochs=15", "micro_batch_size=16", "grad_accum=1", "lr=3e-3", "min_lr=3e-4",
+        "dtype=fp32", "epochs=40", "micro_batch_size=16", "grad_accum=1", "lr=3e-3", "min_lr=3e-4",
         "warmup_steps=2", "eval_interval=1000", "sample_prompts=[]")
 
     from model.chat import ChatEngine
 
     eng = ChatEngine(str(tmp_path / "ckpt_sft" / "model.pt"), str(tok))
-    out = eng.reply([{"role": "user", "content": "读书好"}], "classical", temperature=0)
-    assert out == "呜呼！没有不认为读书是好事的"
+    msgs = [{"role": "user", "content": "读书好"}]
+    assert eng.reply(msgs, "classical", task="rewrite", temperature=0) == "呜呼！没有不认为读书是好事的"
+    assert eng.reply(msgs, "classical", temperature=0) == "听着伙计"
