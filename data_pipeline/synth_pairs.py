@@ -26,7 +26,7 @@ from tqdm import tqdm
 
 from .llm import default_model, get_client
 from .prompts import system_for
-from .textutil import read_jsonl
+from .textutil import han_ratio, read_jsonl
 
 ENDPOINT = "/v1/chat/completions"
 BATCH_MAX = 50_000  # DashScope 单文件上限
@@ -34,15 +34,29 @@ FINAL = {"completed", "failed", "expired", "cancelled"}
 
 
 def get_field(row: dict, field: str) -> str | None:
-    if field == "user":
+    if field in ("user", "assistant"):  # 第一条该角色的消息
         for m in row.get("messages", []):
-            if m["role"] == "user":
+            if m["role"] == field:
                 return m["content"]
         return None
     return row.get(field)
 
 
-def load_inputs(path, field, limit, seed, min_chars, max_chars, truncate=False):
+_SENT_END = re.compile(r"(?<=[。！？!?])")
+_NOT_PROSE = re.compile(r"[#*|`<>\[\]{}=_/\\0-9a-zA-Z]")
+
+
+def split_sentences(text: str) -> list[str]:
+    """切成以句末标点结尾的句子，丢掉含数字、英文、Markdown 等非日常口语的句子。"""
+    out = []
+    for s in _SENT_END.split(text):
+        s = s.strip().lstrip("“”\"'，、：；- ")
+        if s and s[-1] in "。！？!?" and not _NOT_PROSE.search(s) and han_ratio(s) > 0.6:
+            out.append(s)
+    return out
+
+
+def load_inputs(path, field, limit, seed, min_chars, max_chars, truncate=False, sentences=False):
     items, seen = [], set()
     # 只需少量样本时不必读完整个大文件（如十几 GB 的通用语料）；够抽样的候选数就停
     max_items = limit * 50 if limit else None
@@ -50,12 +64,15 @@ def load_inputs(path, field, limit, seed, min_chars, max_chars, truncate=False):
         if max_items and len(items) >= max_items:
             break
         t = get_field(r, field)
-        if t and truncate:
-            t = t[:max_chars]
-        if not t or not (min_chars <= len(t) <= max_chars) or t in seen:
+        if not t:
             continue
-        seen.add(t)
-        items.append(t)
+        for t in split_sentences(t) if sentences else [t]:
+            if truncate:
+                t = t[:max_chars]
+            if not (min_chars <= len(t) <= max_chars) or t in seen:
+                continue
+            seen.add(t)
+            items.append(t)
     random.Random(seed).shuffle(items)
     return items[:limit] if limit else items
 
@@ -64,10 +81,17 @@ def custom_id(task, style, text) -> str:
     return hashlib.md5(f"{task}|{style}|{text}".encode()).hexdigest()
 
 
+def meme_limit(text: str) -> int:
+    """梗文字数上限：原文三倍，至少 40、至多 150 字（与 build_sft 的长度过滤一致且更严）。"""
+    return max(40, min(150, 3 * len(text)))
+
+
 def build_body(task, style, text, model) -> dict:
+    # 千问不会自己控制长度（不论原文多长都写 350 字左右），所以给每条单独写明字数上限
+    user = f"{text}\n\n（改写结果不超过 {meme_limit(text)} 字）" if task == "meme" else text
     return {
         "model": model,
-        "messages": [{"role": "system", "content": system_for(task, style)}, {"role": "user", "content": text}],
+        "messages": [{"role": "system", "content": system_for(task, style)}, {"role": "user", "content": user}],
         "max_tokens": 1024 if task != "score" else 8,
         "enable_thinking": False,
         # 段子需要多样性，否则比喻和人物会反复撞车
@@ -86,7 +110,7 @@ def parse_output_line(line: str) -> tuple[str, str | None]:
     if r.get("error") or resp.get("status_code") != 200:
         return r["custom_id"], None
     choice = resp["body"]["choices"][0]
-    if choice.get("finish_reason") not in ("stop", "length"):
+    if choice.get("finish_reason") != "stop":  # 被截断或被过滤的回复不能当训练目标
         return r["custom_id"], None
     return r["custom_id"], choice["message"]["content"]
 
@@ -137,7 +161,7 @@ def mark_failed(out, cid):
 
 def pending_items(args):
     items = load_inputs(args.input, args.field, args.limit, args.seed, args.min_chars, args.max_chars,
-                        args.truncate)
+                        args.truncate, args.sentences)
     skip = read_ids(args.out + ".ids")
     if not args.retry_failed:
         skip |= read_ids(args.out + ".failed")
@@ -227,7 +251,7 @@ def cmd_sync(args, client):
         extra = {"enable_thinking": body.pop("enable_thinking")}
         resp = client.chat.completions.create(**body, extra_body=extra)
         choice = resp.choices[0]
-        return cid, text, choice.message.content if choice.finish_reason in ("stop", "length") else None
+        return cid, text, choice.message.content if choice.finish_reason == "stop" else None
 
     with ThreadPoolExecutor(args.workers) as ex:
         futs = [ex.submit(call, k, t) for k, t in todo.items()]
@@ -250,13 +274,14 @@ def main():
     ap.add_argument("--task", choices=["decolor", "meme", "chat", "score"])
     ap.add_argument("--style", choices=["classical", "english", "japanese"])
     ap.add_argument("--input")
-    ap.add_argument("--field", default="text", help="输入字段：text / tgt / user（取第一条用户消息）")
+    ap.add_argument("--field", default="text", help="输入字段：text / tgt / user / assistant（取第一条该角色的消息）")
     ap.add_argument("--out", required=True)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--min_chars", type=int, default=10)
     ap.add_argument("--max_chars", type=int, default=400)
     ap.add_argument("--truncate", action="store_true", help="超长输入截断而不是丢弃（用于 score）")
+    ap.add_argument("--sentences", action="store_true", help="把输入字段切成句子，每句作为一条输入")
     ap.add_argument("--retry_failed", action="store_true", help="重新提交之前失败的条目")
     ap.add_argument("--model", default=None, help="默认取 .env 中的 QWEN_MODEL，否则 qwen-flash")
     ap.add_argument("--workers", type=int, default=8)

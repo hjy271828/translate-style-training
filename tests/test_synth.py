@@ -86,7 +86,7 @@ def test_submit_collect_roundtrip(tmp_path):
                            for t in ["呜呼哀哉，悲夫", "没有不认为好的", "坏的输入条目"]), encoding="utf-8")
     out = str(tmp_path / "out.jsonl")
     args = Namespace(task="decolor", style="classical", input=str(inp), field="tgt", limit=0, seed=0,
-                     min_chars=2, max_chars=400, truncate=False, retry_failed=False, model="qwen-flash", out=out)
+                     min_chars=2, max_chars=400, truncate=False, sentences=False, retry_failed=False, model="qwen-flash", out=out)
     client = FakeClient()
     cmd_submit(args, client)
     cmd_collect(args, client)
@@ -117,3 +117,30 @@ def test_load_inputs_stops_early_for_small_limit(tmp_path):
     items = load_inputs(str(p), "text", 10, 0, 2, 400)
     assert len(items) == 10 and len(set(items)) == 10
     assert all(int(t[1:-5]) < 500 for t in items)  # 只扫描了前 limit*50 条
+
+
+def test_truncated_reply_is_rejected():
+    trunc = {"custom_id": "t", "error": None, "response": {"status_code": 200, "body": {
+        "choices": [{"finish_reason": "length", "message": {"content": "我听说……"}}]}}}
+    assert parse_output_line(json.dumps(trunc)) == ("t", None)
+
+
+def test_meme_request_carries_length_limit():
+    from data_pipeline.synth_pairs import meme_limit
+
+    body = build_body("meme", "classical", "我好累", "qwen-flash")
+    assert body["messages"][1]["content"].endswith(f"（改写结果不超过 {meme_limit('我好累')} 字）")
+    assert meme_limit("我好累") == 40 and meme_limit("一" * 30) == 90 and meme_limit("一" * 80) == 150
+    assert build_body("chat", "classical", "我好累", "qwen-flash")["messages"][1]["content"] == "我好累"
+
+
+def test_sentence_inputs(tmp_path):
+    from data_pipeline.synth_pairs import load_inputs, split_sentences
+
+    text = "早睡早起有助于身体健康。你可以试试每天10点睡觉！**注意**：不要喝咖啡。“坚持下去，你会看到变化的。”"
+    assert split_sentences(text) == ["早睡早起有助于身体健康。", "坚持下去，你会看到变化的。"]
+    p = tmp_path / "sft.jsonl"
+    p.write_text(json.dumps({"messages": [{"role": "user", "content": "怎么早起？"},
+                                          {"role": "assistant", "content": text}]}, ensure_ascii=False) + "\n",
+                 encoding="utf-8")
+    assert sorted(load_inputs(str(p), "assistant", 0, 0, 8, 40, sentences=True)) == sorted(split_sentences(text))
