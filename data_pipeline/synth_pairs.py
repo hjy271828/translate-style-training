@@ -44,7 +44,11 @@ def get_field(row: dict, field: str) -> str | None:
 
 def load_inputs(path, field, limit, seed, min_chars, max_chars, truncate=False):
     items, seen = [], set()
+    # 只需少量样本时不必读完整个大文件（如十几 GB 的通用语料）；够抽样的候选数就停
+    max_items = limit * 50 if limit else None
     for r in read_jsonl(path):
+        if max_items and len(items) >= max_items:
+            break
         t = get_field(r, field)
         if t and truncate:
             t = t[:max_chars]
@@ -166,6 +170,9 @@ def cmd_submit(args, client):
 
 
 def cmd_collect(args, client):
+    if not os.path.exists(state_path(args.out)):
+        print(f"{args.out}: 还没有提交过（找不到 {state_path(args.out)}），跳过")
+        return
     with open(state_path(args.out)) as f:
         state = json.load(f)
     done = read_ids(args.out + ".ids")

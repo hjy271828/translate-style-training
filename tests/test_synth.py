@@ -97,3 +97,23 @@ def test_submit_collect_roundtrip(tmp_path):
     before = len(client.batches_store)
     cmd_submit(args, client)
     assert len(client.batches_store) == before
+
+
+def test_collect_without_submit_is_skipped(tmp_path, capsys):
+    from argparse import Namespace
+
+    from data_pipeline.synth_pairs import cmd_collect
+
+    cmd_collect(Namespace(out=str(tmp_path / "none.jsonl")), FakeClient())
+    assert "跳过" in capsys.readouterr().out
+
+
+def test_load_inputs_stops_early_for_small_limit(tmp_path):
+    from data_pipeline.synth_pairs import load_inputs
+
+    p = tmp_path / "big.jsonl"
+    p.write_text("".join(json.dumps({"text": f"第{i}条文本内容"}, ensure_ascii=False) + "\n" for i in range(10000)),
+                 encoding="utf-8")
+    items = load_inputs(str(p), "text", 10, 0, 2, 400)
+    assert len(items) == 10 and len(set(items)) == 10
+    assert all(int(t[1:-5]) < 500 for t in items)  # 只扫描了前 limit*50 条
