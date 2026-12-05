@@ -134,6 +134,11 @@ def main():
         if part and spec.get("template_filter"):
             print(src["file"])
             part = drop_templated(part, spec["template_filter"])
+        cap = src.get("max_examples")
+        if cap and len(part) > cap:
+            rng.shuffle(part)
+            part = part[:cap]
+            print(f"  抽样 {src['file']}: -> {cap}")
         raw += part
     for r in raw:
         cands = [r] + (derive_rewrites(r) if spec.get("derive_rewrites") else [])
