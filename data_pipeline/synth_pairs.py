@@ -70,6 +70,8 @@ def build_body(task, style, text, model) -> dict:
         "messages": [{"role": "system", "content": system_for(task, style)}, {"role": "user", "content": text}],
         "max_tokens": 1024 if task != "score" else 8,
         "enable_thinking": False,
+        # 段子需要多样性，否则比喻和人物会反复撞车
+        **({"temperature": 1.0} if task == "meme" else {}),
     }
 
 
