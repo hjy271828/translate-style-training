@@ -82,6 +82,14 @@ def drop_templated(rows: list[dict], cfg: dict) -> list[dict]:
     return out
 
 
+def too_long_rewrite(row, cfg) -> bool:
+    """改写回复长于 ratio × 输入 + slack 字时视为注水跑题。"""
+    if not cfg or row.get("task") != "rewrite":
+        return False
+    user = row["messages"][0]["content"]
+    return len(row["messages"][-1]["content"]) > cfg["ratio"] * len(user) + cfg.get("slack", 0)
+
+
 def slim(row) -> dict:
     return {"style": row.get("style"), "task": row.get("task", "chat"),
             "messages": [{"role": m["role"], "content": m["content"]} for m in row["messages"]]}
@@ -128,6 +136,7 @@ def main():
 
     spec = mix["style"]
     rows, seen = [], set()
+    n_long = 0
     raw = []
     for src in spec["sources"]:
         part = list(load([src["file"]], max_chars))
@@ -148,9 +157,14 @@ def main():
             key = text_hash(c["messages"][0]["content"] + c["messages"][-1]["content"])
             if key in seen or total_chars(c) > max_chars:
                 continue
+            if too_long_rewrite(c, spec.get("rewrite_length")):
+                n_long += 1
+                continue
             seen.add(key)
             rows.append(slim(c))
 
+    if spec.get("rewrite_length"):
+        print(f"改写长度过滤：去掉 {n_long} 条")
     n_plain = int(len(rows) * spec["plain_chat_ratio"] / (1 - spec["plain_chat_ratio"]))
     plain = [slim(r) for r in load(mix["chat"]["files"], max_chars)]
     rng.shuffle(plain)

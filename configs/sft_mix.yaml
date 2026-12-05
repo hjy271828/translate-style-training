@@ -10,6 +10,9 @@ chat:                    # SFT 阶段 1
 style:                   # SFT 阶段 2
   plain_chat_ratio: 0.1  # 混入的无风格通用对话占比
   derive_rewrites: true  # 从带原文的对话数据派生“白话 -> 翻译腔”改写对
+  rewrite_length:        # 改写回复不超过 ratio × 输入 + slack 字（造数据提示词本身要求不超过三倍）
+    ratio: 3
+    slack: 20
   template_filter:       # 去掉照抄提示词范例的回复（swift 数据中约一半）
     k: 12
     min_frac: 0.005
