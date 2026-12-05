@@ -16,8 +16,9 @@ style:                   # SFT 阶段 2
     min_count: 20
   sources:
     - {file: data/sft_raw/swift_classical.jsonl}
-    # 教材腔改写对腔调偏淡且数量最多，不设上限会把改写任务拉向“几乎原样照抄”
-    - {file: data/filtered/classical_decolor.jsonl, max_examples: 12000}
+    # 不用教材腔改写对：它的腔来自古文原文的句式，现代句子没有可直译的结构，
+    # 模型在现代输入上只学会了“几乎照抄”（v2 实测）。改写只用梗文和派生对。
+    # - {file: data/filtered/classical_decolor.jsonl, max_examples: 12000}
     - {file: data/filtered/classical_meme.jsonl}
     - {file: data/filtered/classical_chat.jsonl}
     - {file: data/sft_raw/benson_translational.jsonl}
