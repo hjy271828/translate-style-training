@@ -54,6 +54,10 @@ class ChatEngine:
 
     @torch.no_grad()
     def _hf_generate(self, ids, max_new_tokens, temperature, top_p, top_k, repetition_penalty) -> str:
+        # 与自训练模型的生成一致：超长时截断 prompt 左侧，最多为生成预留一半窗口
+        max_len = self.model.config.max_position_embeddings
+        max_new_tokens = min(max_new_tokens, max_len // 2)
+        ids = ids[-(max_len - max_new_tokens):]
         x = torch.tensor([ids], device=self.device)
         out = self.model.generate(
             x, max_new_tokens=max_new_tokens, do_sample=temperature > 0, temperature=max(temperature, 1e-5),
