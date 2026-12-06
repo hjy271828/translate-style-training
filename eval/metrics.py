@@ -7,7 +7,8 @@
 指标：
   style    风格分类器 P(浓)                       越高越好
   marker   含该风格关键标记的比例                    越高越好
-  fidelity 改写输出与输入的句向量余弦相似度（改写任务） 越高越好
+  fidelity 改写输出与输入的句向量余弦相似度（改写任务） 越高越好；输出加戏越多越低
+  keep     原文二元组在改写输出中出现的比例（改写任务） 越高越好；只看原文信息是否保留
   ppl      参考大模型下的困惑度（可选 --ppl_model）   越低越好
   judge    千问 1-5 综合打分（可选 --judge，产生费用；key 见 .env.example）
   len / distinct2  平均长度 / 二元组去重率（检查复读）
@@ -26,6 +27,17 @@ MARKERS = {
     "japanese": ["……", "呢", "的说", "什么的", "难道说", "可恶", "果然", "那个", "事到如今", "区区", "纳尼", "诶"],
 }
 TESTSET = os.path.join(os.path.dirname(__file__), "testset")
+
+
+_PUNCT = re.compile(r"[\s，。！？、；：“”‘’（）《》…—,.!?;:'\"()-]")
+
+
+def keep_ratio(src: str, out: str) -> float:
+    """原文的二元组有多少出现在输出里：衡量原文信息是否被保留，不受加戏内容长短影响。"""
+    s = _PUNCT.sub("", src)
+    grams = {s[i : i + 2] for i in range(len(s) - 1)}
+    o = _PUNCT.sub("", out)
+    return sum(g in o for g in grams) / max(len(grams), 1)
 
 
 def distinct2(text: str) -> float:
@@ -125,6 +137,8 @@ def summarize(rows, clf):
             vals = [r[k] for r in rs if k in r]
             if vals:
                 rec[k] = sum(vals) / len(vals)
+        if task == "rewrite":
+            rec["keep"] = sum(keep_ratio(r["text"], r["output"]) for r in rs) / len(rs)
         rec["len"] = sum(map(len, outs)) / len(outs)
         rec["distinct2"] = sum(map(distinct2, outs)) / len(outs)
         table.append(rec)
@@ -132,7 +146,7 @@ def summarize(rows, clf):
 
 
 def to_markdown(table) -> str:
-    cols = ["model", "style", "task", "n", "style_p", "marker", "fidelity", "ppl", "judge", "len", "distinct2"]
+    cols = ["model", "style", "task", "n", "style_p", "marker", "fidelity", "keep", "ppl", "judge", "len", "distinct2"]
     cols = [c for c in cols if any(c in r for r in table)]
     lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
     for r in table:
