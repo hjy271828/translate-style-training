@@ -1,0 +1,34 @@
+# v3（已发布的主模型）的风格 SFT 数据配方。与 sft_mix.yaml（v4）的区别：
+#   梗文用第一批长梗文（data/synth/classical_meme.jsonl，过滤后存为 classical_meme_long.jsonl），不做改写长度过滤。
+# 重建：
+#   python -m data_pipeline.style_filter --clf data/style_clf.pkl --inputs data/synth/classical_meme.jsonl \
+#       --out data/filtered/classical_meme_long.jsonl --max_src 1.0
+#   python -m data_pipeline.build_sft --mix configs/sft_mix_v3.yaml --stage style
+out_dir: data/sft_v3
+max_chars: 1500          # 整段对话字符上限，约 1024 token
+val_ratio: 0.02
+seed: 0
+
+chat:                    # SFT 阶段 1
+  files: [data/sft_raw/minimind_sft.jsonl]
+  max_examples: 500000
+
+style:                   # SFT 阶段 2
+  plain_chat_ratio: 0.1  # 混入的无风格通用对话占比
+  derive_rewrites: true  # 从带原文的对话数据派生“白话 -> 翻译腔”改写对
+  template_filter:       # 去掉照抄提示词范例的回复（swift 数据中约一半）
+    k: 12
+    min_frac: 0.005
+    min_count: 20
+  sources:
+    - {file: data/sft_raw/swift_classical.jsonl}
+    # 不用教材腔改写对：它的腔来自古文原文的句式，现代句子没有可直译的结构，
+    # 模型在现代输入上只学会了“几乎照抄”（v2 实测）。改写只用梗文和派生对。
+    # - {file: data/filtered/classical_decolor.jsonl, max_examples: 12000}
+    - {file: data/filtered/classical_meme_long.jsonl}
+    - {file: data/filtered/classical_chat.jsonl}
+    - {file: data/sft_raw/benson_translational.jsonl}
+    - {file: data/filtered/english_decolor.jsonl}
+    - {file: data/filtered/english_chat.jsonl}
+    - {file: data/filtered/japanese_decolor.jsonl}
+    - {file: data/filtered/japanese_chat.jsonl}
