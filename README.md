@@ -2,8 +2,8 @@
 
 从零训练的 1.1 亿参数中文小模型，会说"翻译腔"。用风格 token 切换腔调，支持白话改写和多轮对话。
 
-- 模型：[HF_USER/translate-style-training](https://huggingface.co/HF_USER/translate-style-training)
-- 数据：[HF_USER/translate-style-training-data](https://huggingface.co/datasets/HF_USER/translate-style-training-data)
+- 模型：[hjy271828/translate-style-training](https://huggingface.co/hjy271828/translate-style-training)
+- 数据：[hjy271828/translate-style-training-data](https://huggingface.co/datasets/hjy271828/translate-style-training-data)
 
 目前完成了古文翻译腔；英文译制片腔能用（只训练了现成对话数据）；日文腔还没训练。
 
@@ -14,7 +14,7 @@
 ```python
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-repo = "HF_USER/translate-style-training"
+repo = "hjy271828/translate-style-training"
 tok = AutoTokenizer.from_pretrained(repo)
 model = AutoModelForCausalLM.from_pretrained(repo)
 
@@ -34,7 +34,7 @@ print(run("怎么才能早睡早起？", rewrite=False))   # 对话
 
 ```bash
 uv sync --extra demo
-uv run hf download HF_USER/translate-style-training --local-dir ckpt/hf
+uv run hf download hjy271828/translate-style-training --local-dir ckpt/hf
 uv run python -m demo.cli --model ckpt/hf --style classical --temperature 0.5
 uv run python -m demo.app --model ckpt/hf          # http://127.0.0.1:7860
 ```
@@ -168,10 +168,10 @@ uv run python -m eval.metrics --models v3=ckpt/sft-style-v3/model.pt \
 source /etc/network_turbo                  # 上传必须连 huggingface.co，镜像只能下载
 HF_ENDPOINT=https://huggingface.co uv run hf auth login     # 需要有写权限的 token
 
-uv run python -m model.publish --repo HF_USER/translate-style-training --main ckpt/sft-style-v3/model.pt \
+uv run python -m model.publish --repo hjy271828/translate-style-training --main ckpt/sft-style-v3/model.pt \
   --extra base=ckpt/pretrain-base/model.pt chat=ckpt/sft-chat/model.pt v4=ckpt/sft-style-v4/model.pt \
-  --eval_dir runs/eval/classical_cmp --data_repo HF_USER/translate-style-training-data
-uv run python -m data_pipeline.publish --repo HF_USER/translate-style-training-data --model_repo HF_USER/translate-style-training
+  --eval_dir runs/eval/classical_cmp --data_repo hjy271828/translate-style-training-data
+uv run python -m data_pipeline.publish --repo hjy271828/translate-style-training-data --model_repo hjy271828/translate-style-training
 ```
 
 两个命令都可以先加 `--dry_run` 在本地检查。`data_pipeline.publish --archive --private [--include_pretrain]` 上传包含全部中间数据的私有存档。只导出 transformers 格式：`uv run python -m model.export --model <.pt> --tokenizer data/tokenizer.json --out <目录>`。
