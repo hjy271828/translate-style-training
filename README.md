@@ -2,6 +2,8 @@
 
 从零训练的 1.1 亿参数中文小模型，会说"翻译腔"。用风格 token 切换腔调，支持白话改写和多轮对话。
 
+![demo](docs/pictures/demo.png)
+
 - 模型：[hjy271828/translate-style-training](https://huggingface.co/hjy271828/translate-style-training)
 - 数据：[hjy271828/translate-style-training-data](https://huggingface.co/datasets/hjy271828/translate-style-training-data)
 
